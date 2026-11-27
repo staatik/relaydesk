@@ -1,0 +1,17 @@
+node_modules/
+.local/
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.credential.json
+*.pem
+*.key
+s3.json
+identity.json
+checkpoints/
+private-state/
+*.tar.gz
+.DS_Store

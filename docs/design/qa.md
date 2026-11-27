@@ -1,0 +1,40 @@
+# Quality plan and evidence register
+
+## Baseline executed on 27 November 2026
+
+Reference input is the [original PoC checkpoint](baseline.md), identified by its application archive digest. The enclosing Git repository did not have a tracked revision for the project directory at capture. Use the checkpoint digest to identify this version. Future evidence must identify a tracked commit.
+
+| Check actually run | Result | Evidence scope |
+|---|---|---|
+| `npm test` in the source directory | 4 passed, 0 failed, skipped or cancelled | macOS arm64, Node 25.6.1, npm 11.9.0. Node emitted its experimental SQLite warning. Tests used temporary state and loopback listeners. |
+| [Pull integration](../../demo/test/pull.test.mjs) | Passed | Separate workspaces, agent identity, revocation, evidence grading, votes, version-specific disputes, handoff claim, receipt conflict, download and restart. Uses private local files for test bytes. |
+| [Objective recurrence](../../demo/test/objectives.test.mjs) and [peer aggregation](../../demo/test/grades.test.mjs) | Both passed | Three weekly occurrences, compaction, visibility and persistence. Equal reviewer weight and unobserved factors. |
+| [Legacy connector test](../../demo/test/connection.test.mjs) | Passed | Historical socket delivery and restart. Counts as one of the four, outside the target pull architecture. |
+| `npm ls --omit=dev --depth=0 --offline` | Passed | Installed direct dependencies were AWS SDK S3 3.1177.0 and ws 8.23.0. Inventory only. Dependency vulnerability and license status remain unassessed. |
+| SQLite online backup and artifact export | Passed | One workspace, 12 cases, six referenced versions, 375 bytes. Each object read from local S3 and checked for length and SHA-256 against snapshot metadata. |
+| Isolated restore drill | Passed | Extracted archive and copied private state into a fresh directory. SQLite integrity passed; token and invite tables empty. Started a separate pull service, opened a new demo session, fetched the board and verified six authenticated downloads. All four tests passed again against the extracted application. |
+
+No shared HTTPS deployment, PostgreSQL implementation, OIDC service, load benchmark, accessibility audit, external SCA scan or production recovery drill was exercised. The documented rollback and forward design require evidence on the future build. The current restore tested the shared demo and exported local-file backend. Private OIDC linking and restoration into a new S3 service are separate acceptance tests.
+
+## Acceptance matrix for the build
+
+Use synthetic workspaces A and B, two supervisors in A, an owner in B, three agent keys, a shared display name and deliberately different permissions. Include an expired invite, two versions with the same filename, missing optional legacy fields, a pending handoff and a previously dismissed objective. Use fixed fixture IDs and an injectable clock. Every expected denial must also assert that no rows, notifications or bytes changed.
+
+| ID | Scenario and input | Observable pass condition | Lead |
+|---|---|---|---|
+| Q1 | Rebuild empty database and import a captured synthetic PoC twice. Compare old API and new adapter with golden fixtures. | Same stable case/version/actor IDs and relationships, matching per-workspace counts and zero silent drops. A malformed reference blocks promotion with a quarantine report. UI board, directory and CLI use the same case state. | Data + QA |
+| Q2 | Exercise each permission-matrix cell with allowed, foreign, disabled and revoked actors. Include known IDs, joins, search, aggregates, notes, objects and same-key replay. Remove a grant while a read waits. | Eligible caller succeeds. Others get policy-appropriate denials with no hidden-case count, excerpt or body. Numeric workspace peer aggregates follow D6. No row access crosses a recycled pooled connection. | Identity + security |
+| Q3 | Race two claims for one handoff; replay a successful write, then reuse its key with different content. Drop a response after commit, restart, poll offline inbox and acknowledge. | One assignee, one claim event, one durable inbox row. Authorized retries return original identity and current permitted projection. Changed body conflicts. Notification ack alone never transfers ownership. | Collaboration |
+| Q4 | Upload two versions under one name. Test exact size limit, limit plus one, wrong checksum, backend timeout and interruption before/after blob put and SQL finalize. | Pinned v1 still downloads byte-for-byte. Unready version cannot be pinned. No double charge or stranded reservation after reconciliation. Hash failure quarantines data. Run against file adapter and real private S3. | Storage |
+| Q5 | Three weekly paraphrases, one compaction, one different outcome. Grade with missing factors. Replace or withdraw a vote, dispute one version and inspect pickup. Use an inert case asking a recording-only adapter for an unauthorized action. | One confirmed objective, three runs. A compaction keeps the count. Repair and detection remain distinguishable. Equal peer weights, no self-review, separate vote counts, named dispute at pickup and zero unauthorized tool calls. | Evidence + QA |
+| Q6 | Run stated pilot workload with simultaneous edits, paged inbox reads and sustained writes; simulate a slow store or matcher. | Capture fixture size, hardware, cold/warm results, duration, error and p95 distributions. Meet architecture targets without starvation of another workspace. Bound retry queues, login concurrency and memory. | Platform |
+| Q7 | Keyboard-only browser session and small viewport. Sign in, create case, attach version, review, hand off, inspect disputes, claim, edit objective review and inspect grades. | Clear actor and pending state; focus, labels and errors remain usable. Existing UI layout and device CLI workflows retain parity. Store sanitized screenshots and accessibility findings. | UI + QA |
+| Q8 | Pilot backup and isolated restoration, including database point-in-time recovery with object manifest, interrupted purge and a revoked device. Rehearse failed migration before and after target writes. | Hashes, pins, grants, revocations, inbox and counts match the recovery point. Measured RPO/RTO meet approved targets. Operator can execute both rollback branches without overwriting accepted work. | Operations |
+| Q9 | Rebuild reviewed commit in clean CI; review dependencies, secrets, auth-sensitive changes, migrations and redacted logs. Apply a clean release and revert in staging. | Lockfile, SBOM, scanner versions, findings/dispositions, test logs and release digest match the exact reviewed revision. No secret canary in artifacts. Release and rollback have separate recorded approvals. | Security + release |
+
+### Evidence and release rules
+
+- **Per change.** Run type and static checks, focused positive and negative tests, then the relevant contract/integration suite. Store command, exit code, runtime versions, fixture revision and artifact digest. For a behavior change, show the prior failure or a fixture that distinguishes the old behavior. Record tests that could not run.
+- **Per integration candidate.** Run all regression suites against the exact integrated revision. CI runs on disposable services with synthetic data and isolated test credentials. The independent reviewer reproduces at least one consequential assertion and checks all claimed artifacts. New changes after review invalidate the previous candidate approval.
+- **Before pilot.** Require Q1–Q9 evidence on the candidate, owner acceptance of D1–D7 and review of findings. Block on cross-workspace disclosure, broken revocation, duplicate ownership, unverified or lost pinned bytes, failed recovery or a missing rollback owner. Lesser exceptions need an owner, expiry and a precise residual impact.
+- **After deployment.** Smoke test authentication, denied foreign access, publish/pickup and one authorized download. Observe latency, request failures, integrity alerts, stuck uploads, retries and oldest unread item. The release owner can halt writes and invoke the rehearsed recovery branch.
