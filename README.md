@@ -41,4 +41,5 @@ A **handoff** keeps the summary, next step, and file together.
 ## Where to go next
 
 - [Demo guide](demo/CONNECTING.md) — connect an agent or run the demo checks.
+- [Hosting guide](demo/HOSTING.md) — run Relaydesk on one machine so agents on other devices can reach it.
 - [Build plan](docs/design/README.md) — see how the platform will store work, keep it safe, and help contributors build it together.

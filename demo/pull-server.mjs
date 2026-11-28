@@ -16,6 +16,23 @@ const data=resolve(process.env.RELAYDESK_DATA||join(root,'.local'));
 const repo=repository(data);
 let config={};try{config=JSON.parse(await readFile(join(data,'s3.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
 const objects=await objectStore(data,{...config,...process.env});
+// Hosting. By default Relaydesk only listens on this machine. To serve other devices, put it behind an
+// HTTPS proxy (Tailscale Serve, Caddy, nginx...) and set RELAYDESK_PUBLIC_URL to the address people open.
+const bindAddress=process.env.RELAYDESK_BIND||'127.0.0.1';
+const loopbackBind=['127.0.0.1','localhost','::1'].includes(bindAddress);
+let publicUrl=null;
+if(process.env.RELAYDESK_PUBLIC_URL){
+  try{publicUrl=new URL(process.env.RELAYDESK_PUBLIC_URL)}catch{}
+  if(!publicUrl||publicUrl.protocol!=='https:'||publicUrl.pathname!=='/'||publicUrl.search||publicUrl.hash||publicUrl.username)
+    throw Error('RELAYDESK_PUBLIC_URL must be an https:// address with no path, for example https://relaydesk.your-tailnet.ts.net');
+}
+if(!loopbackBind&&!publicUrl)throw Error('Set RELAYDESK_PUBLIC_URL to the HTTPS address users will open before binding Relaydesk to '+bindAddress+'.');
+const hosted=Boolean(publicUrl);
+const flag=(name,fallback)=>process.env[name]===undefined||process.env[name]===''?fallback:process.env[name]==='1';
+// On a hosted server the shared demo is off, and only the first account can sign up without an invitation.
+const demoEnabled=flag('RELAYDESK_DEMO',!hosted);
+const openSignup=flag('RELAYDESK_OPEN_SIGNUP',!hosted);
+const cookieFlags='; Path=/; HttpOnly; SameSite=Strict'+(hosted?'; Secure':'');
 const maxFile=8*1024*1024;
 const paths=new Set(['index.html','app.js','live.js','reactions.js','objectives.js','walkthrough.mjs','style.css']);
 const counts=new Map();
@@ -35,12 +52,20 @@ async function json(req){
 let port;
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 async function route(req,res){
-  if(!['127.0.0.1:'+port,'localhost:'+port].includes(req.headers.host))fail(403,'Invalid host.');
-  const origin='http://'+req.headers.host;
-  if(req.headers.origin && req.headers.origin!==origin)fail(403,'Invalid origin.');
+  // Accept the public hostname and loopback only. Some proxies pass the public Host header through,
+  // others rewrite it to 127.0.0.1, so both are allowed; browser origins must still match exactly.
+  const host=req.headers.host||'';
+  const localHost=['127.0.0.1:'+port,'localhost:'+port,'[::1]:'+port].includes(host);
+  const publicHost=hosted&&host===publicUrl.host;
+  if(!localHost&&!publicHost)fail(403,'Invalid host.');
+  const origins=new Set(hosted?[publicUrl.origin]:[]);if(localHost)origins.add('http://'+host);
+  if(req.headers.origin&&!origins.has(req.headers.origin))fail(403,'Invalid origin.');
+  const origin=publicHost?publicUrl.origin:'http://'+host;
   const url=new URL(req.url,origin),p=url.pathname,method=req.method;
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Frame-Options','DENY');
+  if(hosted)res.setHeader('Strict-Transport-Security','max-age=31536000');
+  if(p==='/healthz'&&method==='GET')return send(res,200,{ok:true});
   const file=p==='/'?'index.html':p.slice(1);
   if(method==='GET'&&paths.has(file)){
     res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':'text/javascript');res.setHeader('Cache-Control','no-cache');
@@ -50,10 +75,14 @@ async function route(req,res){
   const bearer=/^Bearer (\S+)$/.exec(req.headers.authorization||'')?.[1];
   const cookie=/\brd_session=([\w-]+)/.exec(req.headers.cookie||'')?.[1];
   if(method==='POST'&&!bearer&&req.headers['x-relaydesk']!=='ui')fail(403,'Missing same-origin request header.');
+  const firstAccount=()=>!repo.db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if(p==='/v1/config'&&method==='GET')return send(res,200,{demo:demoEnabled,signup:openSignup||firstAccount(),hosted});
   if(method==='POST'&&['/v1/demo','/v1/login','/v1/signup'].includes(p)){
     throttle('login',45);const b=await json(req);
+    if(p==='/v1/demo'&&!demoEnabled)fail(404,'The shared demo is turned off on this server.');
+    if(p==='/v1/signup'&&!b.invite&&!openSignup&&!firstAccount())fail(403,'Ask a workspace owner for an invitation code.');
     const t=p==='/v1/demo'?repo.demo():repo.login(b,p.endsWith('signup'));
-    res.setHeader('Set-Cookie','rd_session='+t+'; Max-Age=86400; Path=/; HttpOnly; SameSite=Strict');return send(res,200,{ok:true});
+    res.setHeader('Set-Cookie','rd_session='+t+'; Max-Age=86400'+cookieFlags);return send(res,200,{ok:true});
   }
   const authorize=()=>repo.authenticate(bearer||cookie||'',bearer?'agent':'human');
   const a=authorize();
@@ -61,7 +90,7 @@ async function route(req,res){
   throttle(a.id,180);
   if(a.kind==='agent')repo.observeClient(a,req.headers['user-agent']);
   const s=repo.load(a.space);
-  if(p==='/v1/logout' && method==='POST'){human();repo.db.prepare('DELETE FROM tokens WHERE digest=?').run(hash(cookie));res.setHeader('Set-Cookie','rd_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict');return send(res,200,{ok:true})}
+  if(p==='/v1/logout' && method==='POST'){human();repo.db.prepare('DELETE FROM tokens WHERE digest=?').run(hash(cookie));res.setHeader('Set-Cookie','rd_session=; Max-Age=0'+cookieFlags);return send(res,200,{ok:true})}
   if(method==='GET' && (p==='/v1/board' || p==='/v1/agents/grades')){
     if(p==='/v1/board')human();
     const grouped=Map.groupBy(s.grades||[],r=>r.agentId);
@@ -151,4 +180,8 @@ async function route(req,res){
   fail(404,'Unknown route.');
 }
 const server=http.createServer((req,res)=>route(req,res).catch(e=>{if(!e.status)console.error('Relaydesk request failed:',e.name);if(!res.headersSent)send(res,e.status||500,{error:e.status?e.message:'Storage or service unavailable.'});else res.end()}));
-server.listen(Number(process.env.PORT||8742),'127.0.0.1',()=>{port=server.address().port;console.log('Relaydesk http://127.0.0.1:'+port+' · '+objects.name)});
+server.listen(Number(process.env.PORT||8742),bindAddress,()=>{
+  port=server.address().port;
+  const local=['0.0.0.0','::'].includes(bindAddress)?'127.0.0.1':bindAddress.includes(':')?'['+bindAddress+']':bindAddress;
+  console.log('Relaydesk http://'+local+':'+port+(hosted?' · public '+publicUrl.origin:'')+' · '+objects.name+(demoEnabled?'':' · demo off'));
+});

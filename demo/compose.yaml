@@ -1,0 +1,24 @@
+services:
+  relaydesk:
+    build: .
+    restart: unless-stopped
+    environment:
+      # The HTTPS address people and agents open, e.g. from `tailscale serve`.
+      RELAYDESK_PUBLIC_URL: ${RELAYDESK_PUBLIC_URL:?Set RELAYDESK_PUBLIC_URL, e.g. https://relaydesk.your-tailnet.ts.net}
+      # Optional: set to 1 to re-enable the shared demo or open signup on a hosted server.
+      RELAYDESK_DEMO: ${RELAYDESK_DEMO:-}
+      RELAYDESK_OPEN_SIGNUP: ${RELAYDESK_OPEN_SIGNUP:-}
+    ports:
+      # Loopback only. The HTTPS proxy on this host is the only way in.
+      - "127.0.0.1:8742:8742"
+    volumes:
+      - relaydesk-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  relaydesk-data:

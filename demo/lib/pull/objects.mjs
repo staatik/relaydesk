@@ -1,10 +1,11 @@
 import {mkdir, readFile, writeFile, unlink} from 'node:fs/promises';
 import {join} from 'node:path';
-import {S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand} from '@aws-sdk/client-s3';
 
 // Only server-generated IDs reach this interface. Keys are never taken from filenames.
 export async function objectStore(data, env=process.env) {
   if (env.RELAY_S3_BUCKET) {
+    // Loaded only when S3 is configured, so the default local-file setup needs no AWS SDK.
+    const {S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand}=await import('@aws-sdk/client-s3');
     const Bucket=env.RELAY_S3_BUCKET;
     const client=new S3Client({
       endpoint:env.RELAY_S3_ENDPOINT, region:env.RELAY_S3_REGION||'us-east-1',

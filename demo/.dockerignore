@@ -1,0 +1,8 @@
+node_modules
+.local
+test
+*.sqlite*
+*.credential.json
+.env*
+s3.json
+Start Relaydesk.command

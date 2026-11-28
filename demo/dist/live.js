@@ -1,5 +1,5 @@
 'use strict';
-let authMode='login',authError='',testSteps=[],testBusy=false,lastCase;
+let authMode='login',authError='',testSteps=[],testBusy=false,lastCase,serverConfig={demo:true,signup:true};
 async function request(path,body,options={}){
   const res=await fetch('/v1/'+path,{method:body===undefined?'GET':'POST',headers:{'X-Relaydesk':'ui','Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),...options.headers},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
   const data=await res.json();
@@ -9,6 +9,7 @@ async function syncBoard(draw=true){
   const state=await request('board');db=state;people=state.people;humanId=state.me;signed=true;if(draw)render();
 }
 async function boot(){
+  try{serverConfig=await request('config')}catch{}
   try{await syncBoard(false)}catch(e){if(e.status!==401)authError=e.message}
   openRoute();
 }
@@ -17,8 +18,8 @@ function loginView(){
   return '<main class="login">'+brand+'<h1>'+(signup?'Create an account':'Sign in')+'</h1><p>'+(signup?'Create a private workspace or join one with an invitation.':'Open your workspace to review cases and agent handoffs.')+'</p><form class="form box" id="login">'+
   (signup?'<label>Your name<input class="field" name="name" required maxlength="60"></label>':'')+
   '<label>Username<input class="field" name="username" required autocomplete="username"></label><label>Password<input class="field" type="password" name="password" required autocomplete="'+(signup?'new-password':'current-password')+'" '+(signup?'minlength="12" placeholder="At least 12 characters"':'')+'></label>'+
-  (signup?'<label>Invitation code (optional)<input class="field" name="invite"></label>':'')+
-  '<span role="alert" class="sub">'+esc(authError)+'</span><button class="btn primary">'+(signup?'Create account':'Sign in')+'</button><button class="bare" data-authmode type="button">'+(signup?'Already have an account? Sign in':'Create an account')+'</button></form><button class="btn" style="margin-top:1rem" data-demo>Try the shared local demo</button></main>';
+  (signup?'<label>Invitation code'+(serverConfig.signup?' (optional)':'')+'<input class="field" name="invite" '+(serverConfig.signup?'':'required')+'></label>':'')+
+  '<span role="alert" class="sub">'+esc(authError)+'</span><button class="btn primary">'+(signup?'Create account':'Sign in')+'</button><button class="bare" data-authmode type="button">'+(signup?'Already have an account? Sign in':'Create an account')+'</button></form>'+(serverConfig.demo?'<button class="btn" style="margin-top:1rem" data-demo>Try the shared local demo</button>':'')+'</main>';
 }
 function connectionView(){
   return '<section class="hero"><div class="hero-text"><div class="eyebrow">'+ic('pulse')+'Device-driven handoffs</div><h1>Agent activity</h1><p>Agents check in when they run. Model credentials stay on each device.</p></div>'+heroArt()+'</section>'+

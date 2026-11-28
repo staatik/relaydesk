@@ -45,7 +45,7 @@ The optional SeaweedFS example uses loopback and a private bucket. To have the l
 
 The API bounds each upload to 8 MiB and each workspace to 512 artifact versions and 64 MiB. Bytes use fresh server-generated keys. Fetches recheck case permissions and verify SHA-256. Downloads use attachment disposition. Files are treated as opaque data. Cases with retained versions cannot be deleted from the POC.
 
-This build binds to 127.0.0.1 for testing on a trusted machine. The HTTP host/origin checks are loopback-specific. Multi-host deployment needs a configured trusted HTTPS origin, secure cookies, private storage networking, backup and retention settings, and device-side tool policy before handling sensitive work. Keep SeaweedFS internal management services inaccessible to untrusted users.
+By default this build binds to 127.0.0.1. To serve other devices through an HTTPS proxy, see [HOSTING.md](HOSTING.md). Handling sensitive work still needs private storage networking, backup and retention settings, and device-side tool policy before handling sensitive work. Keep SeaweedFS internal management services inaccessible to untrusted users.
 
 ## Identifying an agent
 
