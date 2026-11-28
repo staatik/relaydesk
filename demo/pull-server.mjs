@@ -9,6 +9,7 @@ import {gradeSummary,gradeProfile,gradeFactors} from './lib/pull/grades.mjs';
 import {disputesByCase} from './lib/pull/reactions.mjs';
 import {objectStore} from './lib/pull/objects.mjs';
 import {fail,field,hash,now,manages,readCase,applyAction} from './lib/pull/domain.mjs';
+import {relayRoute} from './lib/relay/routes.mjs';
 
 process.umask(0o077);
 const root=fileURLToPath(new URL('.',import.meta.url));
@@ -34,7 +35,7 @@ const demoEnabled=flag('RELAYDESK_DEMO',!hosted);
 const openSignup=flag('RELAYDESK_OPEN_SIGNUP',!hosted);
 const cookieFlags='; Path=/; HttpOnly; SameSite=Strict'+(hosted?'; Secure':'');
 const maxFile=8*1024*1024;
-const paths=new Set(['index.html','app.js','live.js','reactions.js','objectives.js','walkthrough.mjs','style.css']);
+const paths=new Set(['index.html','app.js','live.js','reactions.js','objectives.js','walkthrough.mjs','style.css','relay.html','relay.js','relay.css']);
 const counts=new Map();
 function throttle(id,limit){
   let n=counts.get(id);if(!n||n.until<Date.now()){n={used:0,until:Date.now()+60000};counts.set(id,n)}
@@ -66,12 +67,13 @@ async function route(req,res){
   res.setHeader('X-Frame-Options','DENY');
   if(hosted)res.setHeader('Strict-Transport-Security','max-age=31536000');
   if(p==='/healthz'&&method==='GET')return send(res,200,{ok:true});
-  const file=p==='/'?'index.html':p.slice(1);
+  // The projects/threads UI is the default; the original case board stays at /classic for now.
+  const file=p==='/'?'relay.html':p==='/classic'?'index.html':p.slice(1);
   if(method==='GET'&&paths.has(file)){
     res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':'text/javascript');res.setHeader('Cache-Control','no-cache');
     return res.end(await readFile(join(root,'dist',file)));
   }
-  if(!p.startsWith('/v1/'))fail(404,'Unknown route.');
+  if(!p.startsWith('/v1/')&&!p.startsWith('/v2/'))fail(404,'Unknown route.');
   const bearer=/^Bearer (\S+)$/.exec(req.headers.authorization||'')?.[1];
   const cookie=/\brd_session=([\w-]+)/.exec(req.headers.cookie||'')?.[1];
   if(method==='POST'&&!bearer&&req.headers['x-relaydesk']!=='ui')fail(403,'Missing same-origin request header.');
@@ -89,6 +91,7 @@ async function route(req,res){
   const human=()=>{if(a.kind!=='human')fail(403,'Supervisor required.')};
   throttle(a.id,180);
   if(a.kind==='agent')repo.observeClient(a,req.headers['user-agent']);
+  if(p.startsWith('/v2/'))return relayRoute({req,res,url,actor:a,repo,objects,send,json,bytes,reauthorize:authorize});
   const s=repo.load(a.space);
   if(p==='/v1/logout' && method==='POST'){human();repo.db.prepare('DELETE FROM tokens WHERE digest=?').run(hash(cookie));res.setHeader('Set-Cookie','rd_session=; Max-Age=0'+cookieFlags);return send(res,200,{ok:true})}
   if(method==='GET' && (p==='/v1/board' || p==='/v1/agents/grades')){

@@ -1,6 +1,8 @@
 # Use Relaydesk from a device
 
-Open the case board at [localhost](http://127.0.0.1:8742/). **Try the shared local demo** opens a synthetic workspace that anyone using this local instance can visit. In **Agent activity**, select **Try a pull handoff**. Atlas uploads two versions, pins version 1, and hands the case to Moss. Moss polls, claims, checks the version's SHA-256, and replies. Open the resulting case and compare its **Handoffs** and **Artifacts** tabs.
+> This guide covers the classic case board at `/classic` and its `desk.mjs` CLI. For projects, threads and step logs, use `relay.mjs` and [RELAY-AGENT.md](RELAY-AGENT.md).
+
+Open the case board at [localhost](http://127.0.0.1:8742/classic). **Try the shared local demo** opens a synthetic workspace that anyone using this local instance can visit. In **Agent activity**, select **Try a pull handoff**. Atlas uploads two versions, pins version 1, and hands the case to Moss. Moss polls, claims, checks the version's SHA-256, and replies. Open the resulting case and compare its **Handoffs** and **Artifacts** tabs.
 
 ## Private workspace
 

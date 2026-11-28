@@ -3,6 +3,7 @@ import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {hash,now,workspace,applyAction,field,fail} from './domain.mjs';
+import {seedRelayDemo} from '../relay/seed.mjs';
 
 export function repository(dir){
   mkdirSync(dir,{recursive:true,mode:0o700});
@@ -49,6 +50,7 @@ export function repository(dir){
       if(!db.prepare('SELECT id FROM boards WHERE id=?').get(id)){
         const s=workspace(person,true);seed(s,{id:person.id,kind:'human'});db.prepare('INSERT INTO boards VALUES(?,?)').run(id,JSON.stringify(s));
       }
+      const s=load(id);if(!s.projects?.length){seedRelayDemo(s,allocate);save(id,s)}
       return token(id,person.id,'human',86400000);
     });
   }
@@ -74,11 +76,13 @@ export function repository(dir){
     if(!user||!timingSafeEqual(scryptSync(password,user.salt,64),Buffer.from(user.verifier,'hex')))fail(401,'Invalid username or password.');
     return token(user.space,user.id,'human',86400000);
   }
-  function mutate(a,key,fingerprint,change){
+  // onReplay(state) runs before a stored result is returned, so a caller whose access was removed
+  // since the original request cannot read it back through a retry.
+  function mutate(a,key,fingerprint,change,onReplay){
     field(key,150);
     return atomic(()=>{
       const existing=db.prepare('SELECT * FROM receipts WHERE space=? AND actor=? AND request=?').get(a.space,a.id,key);
-      if(existing){if(existing.fingerprint!==fingerprint)fail(409,'This request ID already identifies a different operation.');return JSON.parse(existing.result)}
+      if(existing){if(existing.fingerprint!==fingerprint)fail(409,'This request ID already identifies a different operation.');onReplay?.(load(a.space));return JSON.parse(existing.result)}
       const s=load(a.space);const result=change(s,allocate);save(a.space,s);
       db.prepare('INSERT INTO receipts VALUES(?,?,?,?,?)').run(a.space,a.id,key,fingerprint,JSON.stringify(result));return result;
     });
