@@ -1,0 +1,107 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: relaydesk_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-change_me_in_prod}
+      POSTGRES_DB: relaydesk
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - data_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relaydesk_admin -d relaydesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${RELAY_S3_ACCESS_KEY:-relaydesk_s3}
+      MINIO_ROOT_PASSWORD: ${RELAY_S3_SECRET_KEY:-change_me_in_prod_min_16}
+    volumes:
+      - miniodata:/data
+    networks:
+      - data_internal
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${RELAY_S3_ACCESS_KEY:-relaydesk_s3} $${RELAY_S3_SECRET_KEY:-change_me_in_prod_min_16} &&
+      mc mb --ignore-existing local/relaydesk-artifacts &&
+      exit 0
+      "
+    environment:
+      RELAY_S3_ACCESS_KEY: ${RELAY_S3_ACCESS_KEY:-relaydesk_s3}
+      RELAY_S3_SECRET_KEY: ${RELAY_S3_SECRET_KEY:-change_me_in_prod_min_16}
+    networks:
+      - data_internal
+
+  api:
+    build:
+      context: ..
+      dockerfile: ops/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "8742"
+      HOST: "0.0.0.0"
+      TRUSTED_ORIGIN: ${TRUSTED_ORIGIN:-https://localhost:8443}
+      DATABASE_URL: postgres://relaydesk_admin:${POSTGRES_ADMIN_PASSWORD:-change_me_in_prod}@postgres:5432/relaydesk
+      RELAY_S3_ENDPOINT: http://minio:9000
+      RELAY_S3_BUCKET: relaydesk-artifacts
+      RELAY_S3_REGION: us-east-1
+      RELAY_S3_ACCESS_KEY: ${RELAY_S3_ACCESS_KEY:-relaydesk_s3}
+      RELAY_S3_SECRET_KEY: ${RELAY_S3_SECRET_KEY:-change_me_in_prod_min_16}
+      ENABLE_LOCAL_AUTH: ${ENABLE_LOCAL_AUTH:-false}
+      ENABLE_DEMO_MODE: ${ENABLE_DEMO_MODE:-false}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+    networks:
+      - data_internal
+      - edge
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+networks:
+  data_internal:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:
+  miniodata:
+  caddy_data:
+  caddy_config:

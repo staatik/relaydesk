@@ -10,7 +10,7 @@ flowchart LR
     Agent[Device agent] -->|Bearer key and polling| API
     API -->|Accounts and board JSON| SQL[(SQLite)]
     API -->|Versioned bytes| Store[(Files or S3)]
-    API -->|Optional local similarity| Embed[Mac sentence model]
+    API -->|Optional local similarity| Embed[Local sentence model]
     Agent -->|Device credentials| Provider[Provider and tools]
 ```
 

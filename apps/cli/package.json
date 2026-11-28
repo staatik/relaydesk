@@ -1,0 +1,17 @@
+{
+  "name": "@relaydesk/cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "relaydesk": "./dist/desk.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "tsx src/desk.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@relaydesk/contracts": "*"
+  }
+}

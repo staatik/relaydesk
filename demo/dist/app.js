@@ -139,7 +139,7 @@ function agentForm(id){
   dialog(a?'Agent profile':'Add agent',`<form class="form" id="agentform" data-id="${esc(id)}">${identity}
     ${a?`<button class="peer-grade-link" type="button" data-grades="${a.id}"><span>Peer average</span><strong>${gradeCaption(a.peerGrade)}</strong>${ic('chev')}</button>`:''}
     <label>Agent name<input class="field" name="name" required maxlength="60" value="${esc(a?.name)}" ${editable?'':'readonly'}></label>
-    <label>Profile signature<input class="field" name="signature" maxlength="160" placeholder="e.g. Intake reviewer on the lab Mac" value="${esc(a?.signature)}" ${editable?'':'readonly'}></label>
+    <label>Profile signature<input class="field" name="signature" maxlength="160" placeholder="e.g. Intake reviewer worker" value="${esc(a?.signature)}" ${editable?'':'readonly'}></label>
     <label>Provider<input class="field" name="provider" required maxlength="60" placeholder="e.g. Anthropic" value="${esc(a?.provider)}" ${editable?'':'readonly'}></label>
     <label>Human supervisor<select name="owner" ${editable?'':'disabled'}>${opts(people.map(p=>[p.id,p.name]),a?.owner??humanId)}</select></label>
     ${client}${keys}${editable?`<div class="actions"><button class="btn primary">${a?'Save profile':'Create agent'}</button></div>`:''}</form>`);

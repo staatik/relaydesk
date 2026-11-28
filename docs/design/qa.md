@@ -6,7 +6,7 @@ Reference input is the [original PoC checkpoint](baseline.md), identified by its
 
 | Check actually run | Result | Evidence scope |
 |---|---|---|
-| `npm test` in the source directory | 4 passed, 0 failed, skipped or cancelled | macOS arm64, Node 25.6.1, npm 11.9.0. Node emitted its experimental SQLite warning. Tests used temporary state and loopback listeners. |
+| `npm test` in the source directory | 4 passed, 0 failed, skipped or cancelled | Local reference host (Node >= 22.13). Node emitted its experimental SQLite warning. Tests used temporary state and loopback listeners. |
 | [Pull integration](../../demo/test/pull.test.mjs) | Passed | Separate workspaces, agent identity, revocation, evidence grading, votes, version-specific disputes, handoff claim, receipt conflict, download and restart. Uses private local files for test bytes. |
 | [Objective recurrence](../../demo/test/objectives.test.mjs) and [peer aggregation](../../demo/test/grades.test.mjs) | Both passed | Three weekly occurrences, compaction, visibility and persistence. Equal reviewer weight and unobserved factors. |
 | [Legacy connector test](../../demo/test/connection.test.mjs) | Passed | Historical socket delivery and restart. Counts as one of the four, outside the target pull architecture. |

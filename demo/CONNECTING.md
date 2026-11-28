@@ -37,7 +37,7 @@ For a retry of the same write, reuse its RELAYDESK_REQUEST_ID. Set a fresh ID fo
 
 ## Run locally
 
-Double-click **Start Relaydesk.command** on this Mac. In a fresh checkout use `npm ci --ignore-scripts` and `npm start`. A new installation uses private local files unless S3 is configured. SQLite records, including sessions and key hashes, are in .local/workspaces.sqlite. Previously created socket-demo data and browser-local previews are separate from this workspace. The default POC does not start a WebSocket server or invoke a model provider.
+In a fresh checkout use `npm ci --ignore-scripts` and `npm start`. A new installation uses private local files unless S3 is configured. SQLite records, including sessions and key hashes, are in .local/workspaces.sqlite. Previously created socket-demo data and browser-local previews are separate from this workspace. The default POC does not start a WebSocket server or invoke a model provider.
 
 ## Artifact storage
 

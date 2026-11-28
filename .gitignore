@@ -1,7 +1,12 @@
 node_modules/
+/apps/*/dist/
+/packages/*/dist/
+.data/
 .local/
+*.tsbuildinfo
 .env
 .env.*
+!/.env.example
 *.sqlite
 *.sqlite-*
 *.db
